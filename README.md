@@ -149,6 +149,18 @@ failures during startup. Retry delays increase from one second to a maximum of
 data. The vacuum is unavailable while disconnected, and cleaning commands are
 not queued for later execution.
 
+### Map storage
+
+Map images (live, cloud and clean-history maps) are stored in `/config/tesvor/maps`
+inside the Home Assistant configuration directory and not in the web-accessible
+`www` folder. They are served to the frontend through signed, expiring URLs under
+`/api/tesvor/maps/...`, which require a Home Assistant session, so the file names
+alone no longer expose a map.
+
+On the first start after upgrading from a version that wrote to `www/tesvor/maps`,
+existing map images are moved into the new folder and the old `www/tesvor` directory
+is removed.
+
 ### Development tests
 
 With Python 3.13, install `tests/requirements.txt`, then run `python -m unittest discover -s tests -v`.

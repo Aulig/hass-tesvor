@@ -22,6 +22,7 @@ from .const import (
     TESVOR_APP,
 )
 from .data_center_manager import get_data_center_manager
+from .map_access import maps_directory
 from .tesvorhome.config import Credentials, DeviceConfig, MQTTConfig, RestConfig, TesvorConfig
 from .tesvorhome.device.vacuum import TesvorVacuum
 
@@ -82,7 +83,7 @@ class TesvorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     ),
                 )
                 vacuum = TesvorVacuum(
-                    config, maps_directory=self.hass.config.path("www", "tesvor", "maps"),
+                    config, maps_directory=str(maps_directory(self.hass)),
                 )
                 vacuum._test_mode = True
 

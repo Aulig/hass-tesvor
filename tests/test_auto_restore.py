@@ -36,7 +36,7 @@ class AutoRestoreTests(unittest.IsolatedAsyncioTestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.hass = HomeAssistant(self.directory.name)
         frame.async_setup(self.hass)
-        self.vacuum = TesvorVacuum(None)
+        self.vacuum = TesvorVacuum(None, self.hass.config.path("tesvor", "maps"))
         self.vacuum.info = VacuumInfo(1, "test-mac", "test-product", "Test", "test")
         self.coordinator = TesvorCoordinator(self.hass, self.vacuum)
         self.coordinator.select_storage = TesvorSelectStorage(self.hass, "test-entry")
@@ -161,7 +161,7 @@ class AutoRestoreTests(unittest.IsolatedAsyncioTestCase):
 
         # A new coordinator, store, sensor, and switch emulate an integration
         # reload. The values must come from the real on-disk HA storage file.
-        reloaded_vacuum = TesvorVacuum(None)
+        reloaded_vacuum = TesvorVacuum(None, self.hass.config.path("tesvor", "maps"))
         reloaded = TesvorCoordinator(self.hass, reloaded_vacuum)
         reloaded.select_storage = TesvorSelectStorage(self.hass, "test-entry")
         await reloaded.select_storage.async_ensure_loaded()

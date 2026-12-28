@@ -73,14 +73,17 @@ def calculate_zone_coordinates(x1: int, y1: int, x2: int, y2: int,
 
     return (robot_x1, robot_y1, robot_x2, robot_y2)
 
-async def get_latest_realtime_png() -> Optional[Path]:
+async def get_latest_realtime_png(base_dir: str | Path) -> Optional[Path]:
     """
     Get the latest realtime map PNG file from the realtime directory.
+
+    Args:
+        base_dir: Map directory shared by the visualizer and the managers
 
     Returns:
         Path to the latest PNG file or None if no files found.
     """
-    realtime_dir = Path("/config/www/tesvor/maps/realtime")
+    realtime_dir = Path(base_dir) / "realtime"
     if not realtime_dir.exists():
         return None
 

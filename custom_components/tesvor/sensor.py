@@ -30,6 +30,7 @@ from .const import (
     MALFUNCTION_MAP_RU,
     ROBOT_STATUS,
 )
+from .map_access import map_url, maps_directory
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -594,8 +595,9 @@ class TesvorMapSensor(CoordinatorEntity, SensorEntity):
 
             from custom_components.tesvor.tesvorhome.map.map_utils import get_latest_realtime_png
 
-            if hasattr(self.coordinator.vacuum, 'visualizer'):
-                latest_file = await get_latest_realtime_png()
+            visualizer = getattr(self.coordinator.vacuum, 'visualizer', None)
+            if visualizer is not None:
+                latest_file = await get_latest_realtime_png(visualizer.base_dir)
                 if latest_file:
                     self._map_path = str(latest_file)
                     import aiofiles
@@ -671,12 +673,12 @@ class TesvorMapSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def entity_picture(self) -> Optional[str]:
-        """Return URL of map image."""
-        if self._map_path and Path(self._map_path).exists():
-            path = Path(self._map_path)
-            if '/config/www/' in str(path):
-                return f"/local/{str(path.relative_to('/config/www'))}"
-        return None
+        """Return an authenticated URL of the map image."""
+        if self.hass is None or not self._map_path:
+            return None
+        if not Path(self._map_path).exists():
+            return None
+        return map_url(self.hass, self._map_path)
 
 
 class TesvorCloudMapsSensor(CoordinatorEntity, SensorEntity):
@@ -780,7 +782,7 @@ class TesvorCloudMapsSensor(CoordinatorEntity, SensorEntity):
                     'date': m.clean_date.isoformat() if m.clean_date else None,
                     'local_path': m.downloaded_path,
                     'png_path': m.png_path,
-                    'png_url': m.png_url,
+                    'png_url': self._png_url(m.png_path),
                     'room_count': m.room_count,
                     'width': m.width,
                     'height': m.height,
@@ -796,8 +798,6 @@ class TesvorCloudMapsSensor(CoordinatorEntity, SensorEntity):
                         map_info['local_path'] = old['local_path']
                     if old.get('png_path') and not map_info.get('png_path'):
                         map_info['png_path'] = old['png_path']
-                    if old.get('png_url') and not map_info.get('png_url'):
-                        map_info['png_url'] = old['png_url']
                     if old.get('json_path') and not map_info.get('json_path'):
                         map_info['json_path'] = old['json_path']
 
@@ -1035,7 +1035,7 @@ class TesvorCloudMapsSensor(CoordinatorEntity, SensorEntity):
                 m['room_count'] = map_data.get('room_count', 0)
                 m['local_path'] = map_data.get('bv_path')
                 m['png_path'] = map_data.get('png_path')
-                m['png_url'] = map_data.get('png_url')
+                m['png_url'] = self._png_url(m['png_path'])
                 m['width'] = map_data.get('width', 0)
                 m['height'] = map_data.get('height', 0)
                 _LOGGER.info("Updated map %s with %s rooms, PNG at %s", map_id, m['room_count'], m['png_path'])
@@ -1064,6 +1064,12 @@ class TesvorCloudMapsSensor(CoordinatorEntity, SensorEntity):
                 return m
         return None
 
+    def _png_url(self, png_path: Optional[str]) -> Optional[str]:
+        """Return an authenticated URL for a downloaded cloud map PNG."""
+        if not png_path or self.hass is None:
+            return None
+        return map_url(self.hass, png_path)
+
     @property
     def extra_state_attributes(self) -> dict:
         """Return additional attributes."""
@@ -1087,8 +1093,9 @@ class TesvorCloudMapsSensor(CoordinatorEntity, SensorEntity):
                 attrs['selected_app_map_md5'] = selected.get('app_map_md5')
                 attrs['selected_dev_map_url'] = selected.get('dev_map_url')
                 attrs['selected_dev_map_md5'] = selected.get('dev_map_md5')
-                if selected.get('png_url'):
-                    attrs['png_url'] = selected['png_url']
+                png_url = self._png_url(selected.get('png_path'))
+                if png_url:
+                    attrs['png_url'] = png_url
 
         return attrs
 
@@ -1784,13 +1791,13 @@ class TesvorCleanHistorySensor(CoordinatorEntity, SensorEntity):
         """Get path for cached PNG file (format: cleanTime_recordId.png)."""
         from pathlib import Path
 
+        history_dir = maps_directory(self.hass) / "history"
+
         if clean_time:
             import re
             clean_time_clean = clean_time.replace(' ', '_').replace(':', '')
             clean_time_clean = re.sub(r'[^\w\-_]', '', clean_time_clean)
-            return Path(f"/config/www/tesvor/maps/history/{clean_time_clean}_{record_id}.png")
-
-        history_dir = Path("/config/www/tesvor/maps/history")
+            return history_dir / f"{clean_time_clean}_{record_id}.png"
         if history_dir.exists():
             for f in history_dir.glob(f"*_{record_id}.png"):
                 return f
@@ -1838,7 +1845,7 @@ class TesvorCleanHistorySensor(CoordinatorEntity, SensorEntity):
                 import re
                 clean_time = record['clean_time'].replace(' ', '_').replace(':', '')
                 clean_time = re.sub(r'[^\w\-_]', '', clean_time)
-                png_path = Path(f"/config/www/tesvor/maps/history/{clean_time}_{record_id}.png")
+                png_path = maps_directory(self.hass) / "history" / f"{clean_time}_{record_id}.png"
 
                 if png_path.exists():
                     _LOGGER.info("Found existing PNG for record %s", record_id)
@@ -2124,7 +2131,7 @@ class TesvorCleanHistorySensor(CoordinatorEntity, SensorEntity):
     async def _cleanup_old_maps(self):
         """Clean up old map files, keep only last 50."""
         try:
-            history_dir = Path("/config/www/tesvor/maps/history")
+            history_dir = maps_directory(self.hass) / "history"
             if not history_dir.exists():
                 return
 
@@ -2178,7 +2185,7 @@ class TesvorCleanHistorySensor(CoordinatorEntity, SensorEntity):
     async def _cleanup_except_current(self):
         """Clean up all maps except the current one."""
         try:
-            history_dir = Path("/config/www/tesvor/maps/history")
+            history_dir = maps_directory(self.hass) / "history"
             if not history_dir.exists():
                 return
 
@@ -2228,7 +2235,7 @@ class TesvorCleanHistorySensor(CoordinatorEntity, SensorEntity):
     async def _cleanup_by_id(self, keep_ids: list[int]):
         """Clean up maps, keeping only specified IDs."""
         try:
-            history_dir = Path("/config/www/tesvor/maps/history")
+            history_dir = maps_directory(self.hass) / "history"
             if not history_dir.exists():
                 return
 
@@ -2293,23 +2300,32 @@ class TesvorCleanHistorySensor(CoordinatorEntity, SensorEntity):
             'downloading': list(self._download_tasks.keys()) if self._download_tasks else []
         }
 
+    def _history_png_url(self, png_path: Optional[str]) -> Optional[str]:
+        """Return an authenticated URL for a cached history map."""
+        if not png_path or self.hass is None:
+            return None
+        path = Path(png_path)
+        if not path.exists():
+            return None
+        return map_url(self.hass, path)
+
     @property
     def entity_picture(self) -> Optional[str]:
-        """Return URL of the latest history map for preview."""
+        """Return an authenticated URL of the latest history map for preview."""
         if self._records and self.selected_record_id:
             for record in self._records:
                 if record['record_id'] == self.selected_record_id and record.get('png_path'):
-                    png_path = Path(record['png_path'])
-                    if png_path.exists() and '/config/www/' in str(png_path):
-                        return f"/local/{str(png_path.relative_to('/config/www'))}"
+                    url = self._history_png_url(record['png_path'])
+                    if url:
+                        return url
 
         # Если нет выбранной записи, но есть последняя скачанная карта
         if self._records:
             for record in self._records:
                 if record.get('png_path'):
-                    png_path = Path(record['png_path'])
-                    if png_path.exists() and '/config/www/' in str(png_path):
-                        return f"/local/{str(png_path.relative_to('/config/www'))}"
+                    url = self._history_png_url(record['png_path'])
+                    if url:
+                        return url
 
         return None
 

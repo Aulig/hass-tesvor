@@ -45,9 +45,10 @@ class CleanRecordInfo:
 class CleanHistoryManager:
     """Manager for cleaning history and their maps."""
 
-    def __init__(self, rest_client):
+    def __init__(self, rest_client, maps_directory: Path | str):
         """Initialize with REST client."""
         self.rest = rest_client
+        self.maps_directory = Path(maps_directory)
         self.current_record_data: Optional[Dict] = None
         self.current_map_data: Optional[Dict] = None
         self._visualizer = None  # Will be set later
@@ -249,8 +250,7 @@ class CleanHistoryManager:
         try:
             from custom_components.tesvor.tesvorhome.map.async_visualizer import AsyncMapVisualizer
 
-            # Visualizer will use tesvorhome/maps/history/
-            visualizer = AsyncMapVisualizer()
+            visualizer = self._visualizer or AsyncMapVisualizer(base_dir=str(self.maps_directory))
 
             # Create readable filename
             clean_time_safe = record.clean_time.replace(':', '').replace(' ', '_').replace('-', '')

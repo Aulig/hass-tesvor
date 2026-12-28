@@ -59,7 +59,7 @@ class CloudRecoveryTests(unittest.IsolatedAsyncioTestCase):
             mqtt=MQTTConfig("127.0.0.1", 1, "test", "test"),
             credentials=Credentials("test@example.invalid", "test"),
             device=DeviceConfig(command_delay=0),
-        ), maps_directory=self.hass.config.path("www", "tesvor", "maps"))
+        ), maps_directory=self.hass.config.path("tesvor", "maps"))
         self.vacuum._test_mode = True
         self.coordinator = TesvorCoordinator(self.hass, self.vacuum)
 
@@ -162,7 +162,7 @@ class CloudRecoveryTests(unittest.IsolatedAsyncioTestCase):
         history = self.vacuum.clean_history
         self.assertEqual(
             maps.png_dir,
-            Path(self.directory.name) / "www" / "tesvor" / "maps" / "cloud" / "png",
+            Path(self.directory.name) / "tesvor" / "maps" / "cloud" / "png",
         )
         self.assertTrue(maps.png_dir.is_dir())
         self.assertEqual(self.vacuum.visualizer.base_dir, maps.png_dir.parent.parent)

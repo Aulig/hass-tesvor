@@ -109,7 +109,7 @@ class TesvorLiveCamera(CoordinatorEntity, Camera):
             from custom_components.tesvor.tesvorhome.map.map_utils import get_latest_realtime_png
 
             if self.coordinator.vacuum.visualizer:
-                latest_file = await get_latest_realtime_png()
+                latest_file = await get_latest_realtime_png(self.coordinator.vacuum.visualizer.base_dir)
                 if latest_file:
                     filename = str(latest_file)
                     if Path(filename).exists():
