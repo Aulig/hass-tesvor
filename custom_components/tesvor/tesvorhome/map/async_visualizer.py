@@ -38,10 +38,12 @@ class AsyncMapVisualizer:
         self.hass = hass
         self._counter = 0
 
-        # IMPORTANT: Always use /config/www/tesvor/maps/ as base folder
+        # Callers pass the integration's map directory; fall back to the same
+        # private location when only hass is available.
         if base_dir is None:
-            # Fixed path for all cases
-            base_dir = "/config/www/tesvor/maps"
+            if hass is None:
+                raise ValueError("base_dir is required")
+            base_dir = hass.config.path("tesvor", "maps")
 
         self.base_dir = Path(base_dir)
         self._map_renderer = MapRenderer()

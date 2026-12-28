@@ -30,7 +30,6 @@ class CloudMapInfo:
     dev_map_md5: str
     downloaded_path: Optional[str] = None
     png_path: Optional[str] = None
-    png_url: Optional[str] = None
     room_count: int = 0
     rooms: List[Dict] = None
     width: int = 0
@@ -93,7 +92,6 @@ class CloudMapManager:
                 png_path = self._get_png_path(map_info)
                 if png_path.exists():
                     map_info.png_path = str(png_path)
-                    map_info.png_url = f"/local/tesvor/maps/cloud/png/{png_path.name}"
 
                     # Try to load cached metadata
                     await self._load_cached_metadata(map_info)
@@ -269,15 +267,13 @@ class CloudMapManager:
             map_info.resolution = map_data.get('resolution', 0.05)
             if png_path:
                 map_info.png_path = str(png_path)
-                map_info.png_url = f"/local/tesvor/maps/cloud/png/{png_path.name}"
-                _LOGGER.info("PNG saved to public folder: %s", map_info.png_url)
+                _LOGGER.info("PNG saved: %s", png_path)
 
             return {
                 'saved_path': str(png_path) if png_path else None,
                 'bv_path': str(bv_path),
                 'json_path': str(json_path),
                 'png_path': str(png_path) if png_path else None,
-                'png_url': map_info.png_url,
                 'room_count': room_count,
                 'rooms': rooms_info,
                 'width': map_data.get('width'),

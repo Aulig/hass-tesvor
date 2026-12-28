@@ -49,7 +49,7 @@ class TesvorVacuum:
     Unified class for controlling Tesvor vacuum cleaner.
 
     Example:
-        vacuum = TesvorVacuum(config)
+        vacuum = TesvorVacuum(config, maps_directory="/config/tesvor/maps")
         await vacuum.initialize()
         await vacuum.start_cleaning()
         status = vacuum.status
@@ -69,7 +69,7 @@ class TesvorVacuum:
     # Water level mapping
     WATER_LEVEL_MAP = {1: "low", 2: "middle", 3: "high"}
 
-    def __init__(self, config, maps_directory: str = "/config/www/tesvor/maps"):
+    def __init__(self, config, maps_directory: str | Path):
         """
         Initialize vacuum.
 
@@ -215,7 +215,7 @@ class TesvorVacuum:
             if self.cloud_maps is None:
                 self.cloud_maps = CloudMapManager(self.rest, self.maps_directory / "cloud")
             if self.clean_history is None:
-                self.clean_history = CleanHistoryManager(self.rest)
+                self.clean_history = CleanHistoryManager(self.rest, self.maps_directory)
             if self.visualizer is not None:
                 self.clean_history.set_visualizer(self.visualizer)
 

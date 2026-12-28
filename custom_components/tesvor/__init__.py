@@ -27,6 +27,7 @@ from .const import (
 )
 from .coordinator import TesvorCoordinator
 from .data_center_manager import get_data_center_manager
+from .map_access import TesvorMapView, async_migrate_public_maps, maps_directory
 from .tesvorhome.config import TesvorConfig, RestConfig, MQTTConfig, Credentials, DeviceConfig
 from .tesvorhome.device.vacuum import TesvorVacuum
 from .tesvorhome.rest.async_client import TesvorRestError
@@ -216,8 +217,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     hass.data.setdefault(DOMAIN, {})
 
+    maps_dir = maps_directory(hass)
+    await async_migrate_public_maps(hass)
+    if hass.http is not None and not hass.data[DOMAIN].get("map_view_registered"):
+        hass.http.register_view(TesvorMapView(maps_dir))
+        hass.data[DOMAIN]["map_view_registered"] = True
+
     config = await _build_config(hass, entry)
-    vacuum = TesvorVacuum(config, maps_directory=hass.config.path("www", "tesvor", "maps"))
+    vacuum = TesvorVacuum(config, maps_directory=str(maps_dir))
 
     try:
         if not vacuum.is_initialized:
